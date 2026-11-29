@@ -16,3 +16,14 @@ Offline-Habit-Tracker fürs iPhone, gebaut als PWA (Web-App für den Home-Bildsc
 - Backup als JSON über das Teilen-Menü → In Dateien sichern → iCloud Drive
 
 Die Daten liegen nur lokal auf dem Gerät (localStorage).
+
+---
+
+# Morgenmobi
+
+Reduzierter Intervall-Timer für die Morgen-Mobilisation. Eigene PWA unter `docs/stretch/`.
+
+- URL: `https://eicki-meenz.github.io/joe-repo-claude/stretch/` → in Safari öffnen, **Teilen → Zum Home-Bildschirm**
+- Ein Startknopf, danach führt die App per Sprachansage und Signaltönen durch den Ablauf (Ansage stummschaltbar)
+- Übungen, Dauer, Seiten (links/rechts), Runden mit Pause, Umsetzzeit frei anpassbar
+- Serie, 14-Tage-Übersicht, Spruch und Konfetti am Ende; Display bleibt während des Workouts an
