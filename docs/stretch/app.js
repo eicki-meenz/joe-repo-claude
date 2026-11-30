@@ -40,7 +40,9 @@ function defaultSteps() {
       hint: 'Zum Abschluss noch einmal das rechte Sprunggelenk.' },
   ];
 }
-const DEFAULTS = { transition: 10, prep: 5, voice: true, beeps: true };
+const DEFAULTS = { transition: 10, prep: 5, voice: true, beeps: true, theme: 'dawn' };
+const THEMES = [['dawn', 'Morgengrauen'], ['soft', 'Sanft'], ['bold', 'Kräftig']];
+function applyTheme() { document.documentElement.dataset.theme = S.theme || 'dawn'; }
 
 let S = load();
 function load() {
@@ -78,7 +80,7 @@ function buildPhases() {
     sides.forEach((side, k) => {
       const rounds = Math.max(1, s.rounds || 1);
       for (let r = 1; r <= rounds; r++) {
-        ph.push({ type: 'work', secs: s.secs, name: s.name, hint: s.hint, side, round: r, rounds, step: si + 1, steps: steps.length });
+        ph.push({ type: 'work', secs: s.secs, name: s.name, lang: s.lang || 'auto', hint: s.hint, side, round: r, rounds, step: si + 1, steps: steps.length });
         if (r < rounds && s.rest > 0) ph.push({ type: 'rest', secs: s.rest, step: si + 1, steps: steps.length });
       }
       const last = si === steps.length - 1 && k === sides.length - 1;
@@ -93,7 +95,8 @@ function buildPhases() {
 const sum = ph => ph.reduce((a, p) => a + p.secs, 0);
 const fmt = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const fmtSecs = s => s < 60 ? `${s} s` : fmt(s);
-const sideText = p => p.side ? `, ${p.side}` : '';
+const sideText = p => p.side ? `${p.side}` : '';
+const workTail = p => [p.side, p.rounds > 1 ? `Runde ${p.round} von ${p.rounds}` : '', `${p.secs} Sekunden`].filter(Boolean).join('. ') + '.';
 
 /* ---------- Ton, Stimme, Haptik, Wachhalten ---------- */
 let ac = null;
@@ -118,23 +121,68 @@ const beepTick = () => tone(660, 0.1);
 const beepGo = () => { tone(880, 0.12); tone(1320, 0.22, 0.3, 0.12); };
 const fanfare = () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i === 3 ? 0.5 : 0.16, 0.3, i * 0.15));
 
-let voice = null;
+const VOICES = { de: null, en: null };
 function pickVoice() {
   try {
-    const vs = speechSynthesis.getVoices();
-    voice = vs.find(v => v.lang === 'de-DE' && /Anna|Helena|Petra|Markus/i.test(v.name)) || vs.find(v => /^de/i.test(v.lang)) || null;
+    const vs = speechSynthesis.getVoices(), norm = l => (l || '').replace('_', '-');
+    VOICES.de = vs.find(v => norm(v.lang) === 'de-DE' && /Anna|Helena|Petra|Markus/i.test(v.name)) || vs.find(v => /^de/i.test(norm(v.lang))) || null;
+    VOICES.en = vs.find(v => norm(v.lang) === 'en-US' && /Samantha|Ava|Allison|Nicky/i.test(v.name)) || vs.find(v => norm(v.lang) === 'en-GB' && /Daniel|Kate|Serena/i.test(v.name))
+      || vs.find(v => /^en/i.test(norm(v.lang))) || null;
   } catch {}
+}
+
+/* Sprache eines Übungsnamens: pro Wort raten, Läufe gleicher Sprache bilden. */
+const EN_WORDS = new Set(('knee to wall sit sits stretch stretching dog down downward upward up calf calves hamstring hamstrings hip hips flexor flexors squat squats lunge lunges ' +
+  'plank planks bridge bridges glute glutes world greatest the of and with single leg legs side split splits pigeon cat cow child pose couch ankle ankles mobility mobilization ' +
+  'rotations reach reaches opener open hold march walk walkout cobra twist foam roll roller wide deep good morning chest shoulder shoulders thoracic spine back ' +
+  'front rear swing swings circle circles raise raises heel heels toe toes kick mountain climber climbers jumping jack jacks burpee burpees push pushup pull row press dead bug bird ' +
+  'lying standing seated kneeling warrior lizard frog butterfly scorpion thread needle bear crawl hollow superman flow sun salutation ninety rock rocks dorsiflexion').split(' '));
+const DE_WORDS = new Set(('im in der die das den dem des und mit ohne auf an zur zum links rechts bein beine beinig wade waden dehnen dehnung hund hüfte rücken knie sprunggelenk ' +
+  'hintere vordere kette runde übung pause einbeinig einbeinigen einbeiniger beidbeinig vorbeuge ausfallschritt seitlich liegend stehend sitzend wand oberschenkel ' +
+  'brustwirbelsäule wirbelsäule schulter schultern kreisen kreis drehen drehung halten strecken beugen fuß füße zehen ferse boden katze kuh kind taube brücke').split(' '));
+function wordLang(w) {
+  const x = w.toLowerCase().replace(/[^a-zäöüß0-9/]/g, '');
+  if (!x || /^[0-9/]+$/.test(x)) return null;
+  if (/[äöüß]/.test(x) || DE_WORDS.has(x)) return 'de';
+  if (EN_WORDS.has(x)) return 'en';
+  if (/(ung|ungen|keit|heit|lich|chen|igen|isch|ieren)$/.test(x)) return 'de';
+  return null; // unbekannt: hängt sich an die Nachbarn
+}
+function nameParts(name, lang = 'auto') {
+  if (lang === 'de' || lang === 'en') return [{ t: name, l: lang }];
+  const words = String(name).split(/(\s+|-)/).filter(w => w && w !== '-' && !/^\s+$/.test(w));
+  const tagged = words.map(w => ({ t: w, l: wordLang(w) }));
+  const first = tagged.find(x => x.l)?.l || 'de';
+  let cur = first;
+  for (const x of tagged) { if (x.l) cur = x.l; else x.l = cur; }
+  return tagged.reduce((acc, x) => {
+    const last = acc[acc.length - 1];
+    if (last && last.l === x.l) last.t += ' ' + x.t; else acc.push({ ...x });
+    return acc;
+  }, []);
+}
+function detectLabel(name) {
+  const ls = [...new Set(nameParts(name).map(p => p.l))];
+  return ls.length > 1 ? 'gemischt' : ls[0] === 'en' ? 'Englisch' : 'Deutsch';
 }
 if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.addEventListener?.('voiceschanged', pickVoice); }
-function say(text) {
+// say('Text', {t, l}, [...]) – Strings sind Deutsch, Objekte tragen ihre Sprache.
+function say(...pieces) {
   if (!S.voice || !('speechSynthesis' in window)) return;
+  const parts = pieces.flat().filter(Boolean).map(p => typeof p === 'string' ? { t: p, l: 'de' } : p)
+    .reduce((acc, p) => { const last = acc[acc.length - 1]; if (last && last.l === p.l) last.t += ' ' + p.t; else acc.push({ ...p }); return acc; }, []);
   try {
     if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'de-DE'; if (voice) u.voice = voice; u.rate = 1.02;
-    speechSynthesis.speak(u);
+    for (const p of parts) {
+      const u = new SpeechSynthesisUtterance(p.t);
+      u.lang = p.l === 'en' ? 'en-US' : 'de-DE';
+      if (VOICES[p.l]) u.voice = VOICES[p.l];
+      u.rate = 1.02;
+      speechSynthesis.speak(u);
+    }
   } catch {}
 }
+const spokenName = ph => nameParts(ph.name, ph.lang);
 function setVoice(on) {
   S.voice = on; save();
   if (!on) try { speechSynthesis.cancel(); } catch {}
@@ -170,15 +218,15 @@ function enter(i, speak = true) {
   if (!speak) return;
   if (p.type === 'work') {
     beepGo(); haptic();
-    say(p.name + sideText(p) + (p.rounds > 1 ? `. Runde ${p.round} von ${p.rounds}` : '') + `. ${p.secs} Sekunden.`);
+    say(spokenName(p), workTail(p));
   } else if (p.type === 'prep') {
-    say(`${greeting()}. Als Erstes: ${p.next.name}${sideText(p.next)}.`);
+    say(`${greeting()}. Als Erstes:`, spokenName(p.next), sideText(p.next) + '.');
   } else if (p.type === 'rest') {
     tone(520, 0.2); say(`Pause. ${p.secs} Sekunden.`);
   } else if (p.next) {
     tone(520, 0.2);
     const n = p.next;
-    say(n.name === W.ph[i - 1]?.name && n.side ? `Seite wechseln. ${n.side}.` : `Wechsel. Als Nächstes: ${n.name}${sideText(n)}.`);
+    n.name === W.ph[i - 1]?.name && n.side ? say(`Seite wechseln. ${n.side}.`) : say('Wechsel. Als Nächstes:', spokenName(n), sideText(n) + '.');
   }
 }
 
@@ -379,6 +427,9 @@ function renderEdit() {
       <div class="row"><span>Seite</span>
         <select data-f="side" data-i="${i}">${Object.entries(SIDE_LABEL).map(([k, v]) => `<option value="${k}" ${k === s.side ? 'selected' : ''}>${v}</option>`).join('')}</select>
       </div>
+      <div class="row"><span>Aussprache</span>
+        <select data-f="lang" data-i="${i}">${[['auto', `Automatisch (${detectLabel(s.name)})`], ['de', 'Deutsch'], ['en', 'Englisch']].map(([k, v]) => `<option value="${k}" ${(s.lang || 'auto') === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+      </div>
       <div class="row"><span>Runden</span>${stepper('rounds', s.rounds || 1, 'Runden', i)}</div>
       ${s.rounds > 1 ? `<div class="row"><span>Pause zwischen Runden</span>${stepper('rest', s.rest || 0, 'Pause', i)}</div>` : ''}
       <textarea data-f="hint" data-i="${i}" rows="2" placeholder="Hinweis zur Ausführung (optional)">${esc(s.hint)}</textarea>
@@ -390,6 +441,9 @@ function renderEdit() {
       <div class="row"><span>Umsetzen zwischen Übungen</span>${stepper('transition', S.transition, 'Umsetzen')}</div>
       <div class="row"><span>Vorlauf vor dem Start</span>${stepper('prep', S.prep, 'Vorlauf')}</div>
     </div>
+
+    <h2>Farben</h2>
+    <div class="card"><div class="seg">${THEMES.map(([k, v]) => `<button class="${S.theme === k ? 'on' : ''}" data-a="theme" data-t="${k}">${v}</button>`).join('')}</div></div>
 
     <h2>Ton</h2>
     <div class="card">
@@ -419,8 +473,9 @@ view.addEventListener('click', e => {
       setVoice(!S.voice); haptic();
       if (W) { paintPhase(); if (S.voice) say('Ansage an.'); } else screen === 'edit' ? renderEdit() : renderHome();
       return;
+    case 'theme': S.theme = b.dataset.t; save(); applyTheme(); return renderEdit();
     case 'beeps': S.beeps = !S.beeps; save(); return renderEdit();
-    case 'test': unlockAudio(); beepGo(); return setTimeout(() => { const v = S.voice; S.voice = true; say('Knee to Wall, rechts. 60 Sekunden.'); S.voice = v; }, 300);
+    case 'test': unlockAudio(); beepGo(); return setTimeout(() => { const v = S.voice; S.voice = true; const f = buildPhases().find(x => x.type === 'work'); f ? say(spokenName(f), workTail(f)) : say('Test.'); S.voice = v; }, 300);
     case 'pause': return togglePause();
     case 'skip': return skip(1);
     case 'prev': return skip(-1);
@@ -461,7 +516,8 @@ view.addEventListener('input', e => {
 });
 view.addEventListener('change', e => {
   const el = e.target;
-  if (el.dataset.f === 'side') { S.steps[+el.dataset.i].side = el.value; save(); renderEdit(); }
+  if (el.dataset.f === 'side' || el.dataset.f === 'lang') { S.steps[+el.dataset.i][el.dataset.f] = el.value; save(); renderEdit(); }
+  if (el.dataset.f === 'name') renderEdit(); // erkannte Sprache aktualisieren
 });
 
 document.addEventListener('visibilitychange', () => {
@@ -493,5 +549,6 @@ function confetti() {
   })(t0);
 }
 
+applyTheme();
 renderHome();
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
