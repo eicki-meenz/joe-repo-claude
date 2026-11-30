@@ -40,6 +40,15 @@ function defaultSteps() {
       hint: 'Zum Abschluss noch einmal das rechte Sprunggelenk.' },
   ];
 }
+const MAX_PER_DAY = 4;
+// Segmentfarben pro Durchgang: 1. = Schemafarbe, dann Regenbogen
+const RUN_COLORS = ['var(--hot)', '#34d399', '#60a5fa', '#a78bfa'];
+function dotStyle(n) {
+  if (!n) return '';
+  if (n === 1) return '';
+  const step = 360 / n;
+  return `background:conic-gradient(${Array.from({ length: n }, (_, i) => `${RUN_COLORS[i]} ${i * step}deg ${(i + 1) * step}deg`).join(',')})`;
+}
 const DEFAULTS = { transition: 10, prep: 5, voice: true, beeps: true, theme: 'dawn' };
 const THEMES = [['dawn', 'Morgengrauen'], ['soft', 'Sanft'], ['bold', 'Kräftig']];
 function applyTheme() { document.documentElement.dataset.theme = S.theme || 'dawn'; }
@@ -49,7 +58,10 @@ function load() {
   let d = null;
   try { d = JSON.parse(localStorage.getItem(KEY)); } catch {}
   if (!d || !Array.isArray(d.steps)) d = { steps: defaultSteps() };
-  return { ...DEFAULTS, history: [], total: 0, ...d };
+  const st = { ...DEFAULTS, days: {}, total: 0, ...d };
+  // Umstieg: früher nur Liste der Tage, jetzt Anzahl Durchgänge pro Tag
+  if (Array.isArray(st.history)) { for (const k of st.history) st.days[k] = Math.max(st.days[k] || 0, 1); delete st.history; }
+  return st;
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
 
@@ -63,7 +75,7 @@ function shiftDay(key, n) {
   return dayKey(new Date(y, m - 1, d + n, 12).getTime() + 4 * 3600e3);
 }
 function streak() {
-  const set = new Set(S.history);
+  const set = new Set(Object.keys(S.days).filter(k => S.days[k] > 0));
   let k = dayKey();
   if (!set.has(k)) k = shiftDay(k, -1);
   let n = 0;
@@ -275,14 +287,16 @@ function finish() {
   const mins = Math.max(1, Math.round((Date.now() - W.startedAt) / 60000));
   stopRun();
   const k = dayKey();
-  if (!S.history.includes(k)) S.history.push(k);
-  S.history = S.history.slice(-400);
+  const before = S.days[k] || 0;
+  S.days[k] = Math.min(MAX_PER_DAY, before + 1);
+  const keys = Object.keys(S.days).sort();
+  for (const old of keys.slice(0, Math.max(0, keys.length - 400))) delete S.days[old];
   S.total = (S.total || 0) + 1;
   save();
   const st = streak();
   fanfare(); haptic();
   setTimeout(() => say(`Geschafft! ${st === 1 ? 'Tag eins.' : `${st} Tage in Folge.`}`), 700);
-  renderEnd(st, mins);
+  renderEnd(st, mins, before + 1);
   confetti();
 }
 
@@ -293,11 +307,10 @@ function greeting() {
 }
 
 function renderHome() {
-  const st = streak(), today = dayKey(), done = S.history.includes(today);
+  const st = streak(), today = dayKey(), done = S.days[today] || 0;
   const total = sum(buildPhases());
-  const set = new Set(S.history);
   const dots = Array.from({ length: 14 }, (_, i) => shiftDay(today, i - 13))
-    .map(k => `<i class="${set.has(k) ? 'on' : ''} ${k === today ? 'today' : ''}"></i>`).join('');
+    .map(k => { const n = S.days[k] || 0; return `<i class="${n ? 'on' : ''} ${k === today ? 'today' : ''}" style="${dotStyle(n)}"></i>`; }).join('');
   const date = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
   view.innerHTML = `
   <div class="wrap home">
@@ -313,7 +326,7 @@ function renderHome() {
     <div class="center">
       <button class="start" data-a="start"><span>${done ? 'Nochmal' : 'Start'}</span><small>${fmt(total)} min</small></button>
     </div>
-    ${done ? '<div class="done-note">Heute schon erledigt ✓</div>' : ''}
+    ${done ? `<div class="done-note">Heute ${done}× erledigt ✓${done >= MAX_PER_DAY ? ' – Maximum erreicht' : ''}</div>` : ''}
     <ul class="plan">${S.steps.map(s => `<li><b>${esc(s.name)}</b>${SIDE_SHORT[s.side] || ''} · ${s.rounds > 1 ? `${s.rounds}×` : ''}${fmtSecs(s.secs)}</li>`).join('')}</ul>
     <button class="link" data-a="edit">Ablauf bearbeiten</button>
   </div>`;
@@ -386,7 +399,7 @@ const QUOTES = [
 ];
 const MILESTONES = { 3: 'Drei Tage – der Anfang einer Gewohnheit.', 7: 'Eine ganze Woche!', 14: 'Zwei Wochen am Stück.', 21: 'Drei Wochen – das sitzt.', 30: 'Ein Monat. Stark.', 50: '50 Tage in Folge!', 100: '100 Tage. Legendär.', 365: 'Ein ganzes Jahr!' };
 
-function renderEnd(st, mins) {
+function renderEnd(st, mins, nth) {
   const n = Math.floor(new Date(dayKey()).getTime() / 864e5);
   const q = QUOTES[((n % QUOTES.length) + QUOTES.length) % QUOTES.length];
   view.innerHTML = `
@@ -394,7 +407,8 @@ function renderEnd(st, mins) {
     <h1>Geschafft!</h1>
     <div class="big">${st}</div>
     <div class="sub">${st === 1 ? 'Tag' : 'Tage'} in Folge · ${mins} min</div>
-    ${MILESTONES[st] ? `<div class="milestone">${MILESTONES[st]}</div>` : ''}
+    ${nth > MAX_PER_DAY ? `<div class="sub">Bonusrunde – der Tageskreis ist schon voll</div>` : nth > 1 ? `<div class="sub">${nth}. Durchgang heute</div>` : ''}
+    ${nth === 1 && MILESTONES[st] ? `<div class="milestone">${MILESTONES[st]}</div>` : ''}
     <blockquote>„${esc(q)}“</blockquote>
     <button class="btn" data-a="home">Fertig</button>
   </div>`;
