@@ -3,6 +3,12 @@
   --ok: #2ee59d;
   color-scheme: dark;
 }
+/* Heller Modus (folgt der iPhone-Einstellung oder fest gewählt) */
+:root.light {
+  --bg: #f3f4f7; --card: #ffffff; --card2: #e8eaef; --text: #12151c; --muted: #6b7280; --line: rgba(0,0,0,.08);
+  --ok: #0f9f6e;
+  color-scheme: light;
+}
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--bg); color: var(--text); height: 100%; }
 body {
@@ -155,3 +161,15 @@ textarea { width: 100%; background: var(--card2); border: 0; border-radius: 10px
 .add { width: 100%; padding: 14px; border-radius: 16px; border: 1.5px dashed var(--line); color: var(--muted); font-weight: 600; }
 .small { color: var(--muted); font-size: 13px; padding: 0 4px; line-height: 1.45; }
 .danger { color: #ff6b6b; display: block; margin: 20px auto 0; padding: 10px; font-size: 15px; }
+
+/* Morgengrauen im hellen Modus: heller Grund, kräftigere Akzente für Kontrast */
+.light .run { --ink: #12151c; --track: rgba(0,0,0,.08); --btn: rgba(0,0,0,.06); --play-ink: #fff;
+  --run-bg: radial-gradient(130% 75% at 50% 42%, color-mix(in srgb, var(--c) 16%, #f6f7f9), #f6f7f9 72%); }
+.light .run.work { --c: #e2701f; }
+.light .run.rest { --c: #148f7a; }
+.light .run.switch { --c: #5059d0; }
+.light .run.prep { --c: #8a7a62; }
+.light[data-theme=soft] .run, .light[data-theme=bold] .run { --ink: #fff; --btn: rgba(255,255,255,.15); --play-ink: #2a2a2a; }
+.light[data-theme=soft] .run { --track: rgba(255,255,255,.22); --run-bg: linear-gradient(165deg, var(--a), var(--b)); }
+.light[data-theme=bold] .run { --track: rgba(255,255,255,.2); --run-bg: linear-gradient(160deg, var(--a), var(--b)); }
+.light .seg button.on { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.1); }

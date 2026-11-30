@@ -51,7 +51,17 @@ function dotStyle(n) {
 }
 const DEFAULTS = { transition: 10, prep: 5, voice: true, beeps: true, theme: 'dawn' };
 const THEMES = [['dawn', 'Morgengrauen'], ['soft', 'Sanft'], ['bold', 'Kräftig']];
-function applyTheme() { document.documentElement.dataset.theme = S.theme || 'dawn'; }
+const APPEARANCES = [['system', 'Wie iPhone'], ['light', 'Hell'], ['dark', 'Dunkel']];
+const darkMQ = matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() {
+  const root = document.documentElement;
+  root.dataset.theme = S.theme || 'dawn';
+  const mode = S.appearance || 'system';
+  const light = mode === 'light' || (mode === 'system' && !darkMQ.matches);
+  root.classList.toggle('light', light);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', light ? '#f3f4f7' : '#0d1017');
+}
+darkMQ.addEventListener?.('change', applyTheme);
 
 let S = load();
 function load() {
@@ -324,7 +334,7 @@ function renderHome() {
     </div>
     <div class="dots" aria-label="Letzte 14 Tage">${dots}</div>
     <div class="center">
-      <button class="start" data-a="start"><span>${done ? 'Nochmal' : 'Start'}</span><small>${fmt(total)} min</small></button>
+      <button class="start" data-a="start"><i class="pi">${ICON.play}</i><span>${done ? 'Nochmal' : 'Start'}</span><small>${fmt(total)} min · ${S.steps.length} Übungen</small></button>
     </div>
     ${done ? `<div class="done-note">Heute ${done}× erledigt ✓${done >= MAX_PER_DAY ? ' – Maximum erreicht' : ''}</div>` : ''}
     <ul class="plan">${S.steps.map(s => `<li><b>${esc(s.name)}</b>${SIDE_SHORT[s.side] || ''} · ${s.rounds > 1 ? `${s.rounds}×` : ''}${fmtSecs(s.secs)}</li>`).join('')}</ul>
@@ -456,7 +466,10 @@ function renderEdit() {
       <div class="row"><span>Vorlauf vor dem Start</span>${stepper('prep', S.prep, 'Vorlauf')}</div>
     </div>
 
-    <h2>Farben</h2>
+    <h2>Hintergrund</h2>
+    <div class="card"><div class="seg">${APPEARANCES.map(([k, v]) => `<button class="${(S.appearance || 'system') === k ? 'on' : ''}" data-a="appearance" data-t="${k}">${v}</button>`).join('')}</div></div>
+
+    <h2>Farben während des Workouts</h2>
     <div class="card"><div class="seg">${THEMES.map(([k, v]) => `<button class="${S.theme === k ? 'on' : ''}" data-a="theme" data-t="${k}">${v}</button>`).join('')}</div></div>
 
     <h2>Ton</h2>
@@ -488,6 +501,7 @@ view.addEventListener('click', e => {
       if (W) { paintPhase(); if (S.voice) say('Ansage an.'); } else screen === 'edit' ? renderEdit() : renderHome();
       return;
     case 'theme': S.theme = b.dataset.t; save(); applyTheme(); return renderEdit();
+    case 'appearance': S.appearance = b.dataset.t; save(); applyTheme(); return renderEdit();
     case 'beeps': S.beeps = !S.beeps; save(); return renderEdit();
     case 'test': unlockAudio(); beepGo(); return setTimeout(() => { const v = S.voice; S.voice = true; const f = buildPhases().find(x => x.type === 'work'); f ? say(spokenName(f), workTail(f)) : say('Test.'); S.voice = v; }, 300);
     case 'pause': return togglePause();
