@@ -1,6 +1,6 @@
 :root {
   --bg: #0d1017; --card: #171b25; --card2: #1f2431; --text: #f4f5f8; --muted: #8c93a5; --line: rgba(255,255,255,.08);
-  --hot: #ff6a3d; --hot2: #ff2e63; --ok: #2ee59d;
+  --ok: #2ee59d;
   color-scheme: dark;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -27,7 +27,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .greet { font-size: 28px; font-weight: 700; letter-spacing: -.02em; }
 .date { color: var(--muted); font-size: 15px; }
 .streak { display: flex; align-items: center; gap: 14px; margin: 26px 0 10px; }
-.flame { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: linear-gradient(135deg, var(--hot), var(--hot2)); color: #fff; box-shadow: 0 6px 24px rgba(255,80,60,.35); }
+.flame { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: linear-gradient(135deg, var(--hot), var(--hot2)); color: #fff; box-shadow: 0 6px 24px color-mix(in srgb, var(--hot2) 35%, transparent); }
 .flame.cold { background: var(--card2); color: var(--muted); box-shadow: none; }
 .flame svg { width: 28px; height: 28px; }
 .streak b { font-size: 34px; line-height: 1; display: block; letter-spacing: -.02em; }
@@ -40,61 +40,91 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .center { flex: 1; display: grid; place-items: center; padding: 28px 0; }
 .start {
   width: min(68vw, 260px); aspect-ratio: 1; border-radius: 50%;
-  background: radial-gradient(circle at 30% 25%, #ff8a5c, var(--hot) 45%, var(--hot2));
+  background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--hot) 70%, #fff), var(--hot) 45%, var(--hot2));
   color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  box-shadow: 0 18px 60px rgba(255,70,70,.35), inset 0 -6px 18px rgba(0,0,0,.15);
+  box-shadow: 0 18px 60px color-mix(in srgb, var(--hot2) 35%, transparent), inset 0 -6px 18px rgba(0,0,0,.15);
   animation: breathe 3.6s ease-in-out infinite;
 }
 .start:active { transform: scale(.96); }
 .start span { font-size: 40px; font-weight: 800; letter-spacing: -.02em; }
 .start small { font-size: 16px; opacity: .9; font-variant-numeric: tabular-nums; }
 .done-note { text-align: center; color: var(--ok); font-weight: 600; font-size: 15px; margin-top: -10px; }
-@keyframes breathe { 50% { transform: scale(1.035); box-shadow: 0 22px 70px rgba(255,70,70,.45), inset 0 -6px 18px rgba(0,0,0,.15); } }
+@keyframes breathe { 50% { transform: scale(1.035); box-shadow: 0 22px 70px color-mix(in srgb, var(--hot2) 45%, transparent), inset 0 -6px 18px rgba(0,0,0,.15); } }
 @media (prefers-reduced-motion: reduce) { .start { animation: none; } }
 .plan { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .plan li { background: var(--card); border-radius: 999px; padding: 6px 11px; font-size: 13px; color: var(--muted); }
 .plan li b { color: var(--text); font-weight: 600; }
 .link { display: block; margin: 18px auto 0; color: var(--muted); font-size: 15px; padding: 10px 14px; text-decoration: underline; text-underline-offset: 3px; }
 
-/* Run */
+/* Run – Farben kommen aus dem Farbschema (siehe unten) */
 .run {
-  position: fixed; inset: 0; display: flex; flex-direction: column; color: #fff;
+  position: fixed; inset: 0; display: flex; flex-direction: column; color: var(--ink);
   padding: calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 16px);
-  background: linear-gradient(160deg, var(--a), var(--b)); transition: background .4s;
+  background: var(--run-bg); transition: background .5s;
 }
-.run.work { --a: #ff6a3d; --b: #e8205a; }
-.run.rest { --a: #13b8a6; --b: #0b6e85; }
-.run.switch { --a: #7c5cff; --b: #3f2fc2; }
-.run.prep { --a: #2b3245; --b: #121620; }
 .run.paused { filter: saturate(.35) brightness(.8); }
 .run .bar { display: flex; align-items: center; gap: 10px; }
-.run .bar .grow { flex: 1; text-align: center; font-size: 14px; font-weight: 600; opacity: .85; font-variant-numeric: tabular-nums; }
-.run .icon { background: rgba(255,255,255,.16); color: #fff; }
-.run .icon.off { color: rgba(255,255,255,.55); }
+.run .bar .grow { flex: 1; text-align: center; font-size: 14px; font-weight: 600; opacity: .8; font-variant-numeric: tabular-nums; }
+.run .icon { background: var(--btn); color: var(--ink); }
+.run .icon.off { opacity: .55; }
 .run .mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 10px; min-height: 0; }
-.kind { font-size: 14px; text-transform: uppercase; letter-spacing: .14em; font-weight: 700; opacity: .85; }
+.kind { font-size: 14px; text-transform: uppercase; letter-spacing: .14em; font-weight: 700; color: var(--hi); }
 .name { font-size: clamp(28px, 8.5vw, 44px); font-weight: 800; line-height: 1.08; letter-spacing: -.02em; max-width: 100%; overflow-wrap: anywhere; }
 .tags { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; min-height: 30px; }
-.tag { background: rgba(255,255,255,.2); border-radius: 999px; padding: 5px 12px; font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+.tag { background: var(--chip); color: var(--chip-ink, var(--ink)); border-radius: 999px; padding: 5px 12px; font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
 .dial { position: relative; width: min(72vw, 40vh, 300px); aspect-ratio: 1; margin: 6px 0; }
 .dial svg { width: 100%; height: 100%; transform: rotate(-90deg); }
 .dial circle { fill: none; stroke-width: 7; }
-.dial .bg { stroke: rgba(255,255,255,.2); }
-.dial .fg { stroke: #fff; stroke-linecap: round; }
+.dial .bg { stroke: var(--track); }
+.dial .fg { stroke: var(--ring); stroke-linecap: round; transition: stroke .5s; }
 .dial b { position: absolute; inset: 0; display: grid; place-items: center; font-size: clamp(64px, 22vw, 110px); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
-.hint { font-size: 15px; opacity: .88; max-width: 420px; line-height: 1.4; }
-.next { font-size: 14px; opacity: .8; min-height: 20px; }
-.progress { height: 6px; background: rgba(255,255,255,.2); border-radius: 3px; overflow: hidden; margin: 8px 0 14px; }
-.progress i { display: block; height: 100%; background: #fff; border-radius: 3px; width: 0; }
+.hint { font-size: 15px; opacity: .85; max-width: 420px; line-height: 1.4; }
+.next { font-size: 14px; opacity: .75; min-height: 20px; }
+.progress { height: 6px; background: var(--track); border-radius: 3px; overflow: hidden; margin: 8px 0 14px; }
+.progress i { display: block; height: 100%; background: var(--ring); border-radius: 3px; width: 0; transition: background .5s; }
 .ctrl { display: flex; justify-content: center; align-items: center; gap: 28px; }
 .ctrl .icon { width: 56px; height: 56px; border-radius: 28px; }
-.ctrl .play { width: 78px; height: 78px; border-radius: 39px; background: #fff; color: #111; }
+.ctrl .icon.play { width: 78px; height: 78px; border-radius: 39px; background: var(--play); color: var(--play-ink); }
 .ctrl .play svg { width: 32px; height: 32px; }
+
+/* Farbschema „Morgengrauen“ (Standard): dunkler Grund, nur Ring und Akzente farbig – schont die Augen am Morgen */
+.run { --c: #8c93a5; --ink: #f4f5f8; --hi: var(--c); --ring: var(--c); --track: rgba(255,255,255,.09); --btn: rgba(255,255,255,.08);
+  --chip: color-mix(in srgb, var(--c) 22%, transparent); --chip-ink: var(--c); --play: var(--c); --play-ink: #0d1017;
+  --run-bg: radial-gradient(130% 75% at 50% 42%, color-mix(in srgb, var(--c) 20%, #0d1017), #0d1017 72%); }
+.run.work { --c: #ffa25c; }
+.run.rest { --c: #5cc8b4; }
+.run.switch { --c: #9fa8ff; }
+.run.prep { --c: #c3b6a2; }
+
+/* „Sanft“: gedeckte, warme Flächen */
+[data-theme=soft] .run { --ink: #fff; --hi: rgba(255,255,255,.85); --ring: #fff; --track: rgba(255,255,255,.22); --btn: rgba(255,255,255,.15);
+  --chip: rgba(255,255,255,.2); --chip-ink: #fff; --play: #fff; --play-ink: #2a2a2a; --run-bg: linear-gradient(165deg, var(--a), var(--b)); }
+[data-theme=soft] .run.work { --a: #d9876a; --b: #a95b5f; }
+[data-theme=soft] .run.rest { --a: #6c9f94; --b: #44727a; }
+[data-theme=soft] .run.switch { --a: #7d85ad; --b: #545b84; }
+[data-theme=soft] .run.prep { --a: #4a4f5e; --b: #262a34; }
+
+/* „Kräftig“: das ursprüngliche Schema */
+[data-theme=bold] .run { --ink: #fff; --hi: rgba(255,255,255,.85); --ring: #fff; --track: rgba(255,255,255,.2); --btn: rgba(255,255,255,.16);
+  --chip: rgba(255,255,255,.2); --chip-ink: #fff; --play: #fff; --play-ink: #111; --run-bg: linear-gradient(160deg, var(--a), var(--b)); }
+[data-theme=bold] .run.work { --a: #ff6a3d; --b: #e8205a; }
+[data-theme=bold] .run.rest { --a: #13b8a6; --b: #0b6e85; }
+[data-theme=bold] .run.switch { --a: #7c5cff; --b: #3f2fc2; }
+[data-theme=bold] .run.prep { --a: #2b3245; --b: #121620; }
+
+/* Startknopf & Serie passend zum Schema */
+:root { --hot: #ffa25c; --hot2: #f06a4a; }
+[data-theme=soft] { --hot: #d9876a; --hot2: #a95b5f; }
+[data-theme=bold] { --hot: #ff6a3d; --hot2: #ff2e63; }
+
+.seg { display: flex; background: var(--card2); border-radius: 11px; padding: 3px; gap: 3px; }
+.seg button { flex: 1; padding: 9px 4px; border-radius: 9px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.seg button.on { background: var(--bg); color: var(--text); }
 
 /* End */
 .end { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; }
 .end h1 { font-size: 44px; margin: 0; letter-spacing: -.03em; }
-.end .big { font-size: 80px; font-weight: 800; line-height: 1; background: linear-gradient(135deg, #ffb35c, var(--hot2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.end .big { font-size: 80px; font-weight: 800; line-height: 1; background: linear-gradient(135deg, var(--hot), var(--hot2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .end .sub { color: var(--muted); font-size: 16px; }
 .end .milestone { color: var(--ok); font-weight: 700; }
 .end blockquote { margin: 10px 0; font-size: 19px; line-height: 1.4; max-width: 400px; font-weight: 500; }
