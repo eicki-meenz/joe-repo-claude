@@ -43,20 +43,21 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .dots i.on { background: linear-gradient(135deg, var(--hot), var(--hot2)); }
 .dots i.today { outline: 2px solid var(--muted); outline-offset: 2px; }
 .dots i.today.on { outline-color: var(--hot); }
-.center { flex: 1; display: grid; place-items: center; padding: 28px 0; }
+.center { flex: 1; display: grid; place-items: end center; padding: 28px 0 20px; }
+/* Startknopf: grüner Balken, gut mit dem Daumen erreichbar */
 .start {
-  width: min(68vw, 260px); aspect-ratio: 1; border-radius: 50%;
-  background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--hot) 70%, #fff), var(--hot) 45%, var(--hot2));
-  color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  box-shadow: 0 18px 60px color-mix(in srgb, var(--hot2) 35%, transparent), inset 0 -6px 18px rgba(0,0,0,.15);
-  animation: breathe 3.6s ease-in-out infinite;
+  --go: #12996c;
+  width: 100%; max-width: 380px; height: 76px; border-radius: 22px; background: var(--go); color: #fff;
+  display: grid; grid-template-columns: 48px 1fr; grid-template-rows: auto auto; column-gap: 14px; align-content: center;
+  padding: 0 20px; text-align: left; box-shadow: 0 6px 20px color-mix(in srgb, var(--go) 30%, transparent);
+  transition: transform .12s;
 }
-.start:active { transform: scale(.96); }
-.start span { font-size: 40px; font-weight: 800; letter-spacing: -.02em; }
-.start small { font-size: 16px; opacity: .9; font-variant-numeric: tabular-nums; }
-.done-note { text-align: center; color: var(--ok); font-weight: 600; font-size: 15px; margin-top: -10px; }
-@keyframes breathe { 50% { transform: scale(1.035); box-shadow: 0 22px 70px color-mix(in srgb, var(--hot2) 45%, transparent), inset 0 -6px 18px rgba(0,0,0,.15); } }
-@media (prefers-reduced-motion: reduce) { .start { animation: none; } }
+.start:active { transform: scale(.97); }
+.start .pi { grid-row: 1 / 3; width: 48px; height: 48px; border-radius: 24px; background: rgba(255,255,255,.22); display: grid; place-items: center; }
+.start .pi svg { width: 22px; height: 22px; fill: currentColor; stroke: none; }
+.start span { font-size: 24px; line-height: 1.1; font-weight: 800; letter-spacing: -.01em; }
+.start small { font-size: 14px; opacity: .85; font-variant-numeric: tabular-nums; }
+.done-note { text-align: center; color: var(--ok); font-weight: 600; font-size: 15px; margin: 0 0 14px; }
 .plan { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .plan li { background: var(--card); border-radius: 999px; padding: 6px 11px; font-size: 13px; color: var(--muted); }
 .plan li b { color: var(--text); font-weight: 600; }
