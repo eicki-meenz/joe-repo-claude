@@ -287,7 +287,7 @@ function tick() {
   }
   const p = W.ph[W.i], sec = Math.ceil(rem / 1000);
   if (sec <= 3 && sec >= 1 && W.beep !== sec) { W.beep = sec; beepTick(); }
-  if (p.type === 'work' && p.secs > 15 && !W.q15 && rem <= 15000) { W.q15 = true; if (rem > 13500) chime15(); }
+  if (W.free && p.type === 'work' && p.secs > 15 && !W.q15 && rem <= 15000) { W.q15 = true; if (rem > 13500) chime15(); }
   if (!W.free && p.type === 'work' && p.secs >= 30 && !W.half && rem <= p.secs * 500) {
     W.half = true;
     if (rem > 4000) say(p.side && p.rounds === 1 ? 'Halbzeit.' : 'Halbzeit. Dranbleiben.');
