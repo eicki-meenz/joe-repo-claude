@@ -1,5 +1,5 @@
 // Network-first: online immer die neueste Version, offline aus dem Cache.
-const CACHE = 'morgenmobi-v4';
+const CACHE = 'morgenmobi-v5';
 const ASSETS = ['./', './index.html', './styles.css', './app.js', './manifest.webmanifest',
   './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 const TIMEOUT = 3500;

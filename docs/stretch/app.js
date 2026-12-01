@@ -23,6 +23,7 @@ const ICON = {
   up: '<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>',
   down: '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
   trash: '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+  repeat: '<svg viewBox="0 0 24 24"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 013-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 01-3 3H3"/></svg>',
   back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
 };
 
@@ -49,7 +50,7 @@ function dotStyle(n) {
   const step = 360 / n;
   return `background:conic-gradient(${Array.from({ length: n }, (_, i) => `${RUN_COLORS[i]} ${i * step}deg ${(i + 1) * step}deg`).join(',')})`;
 }
-const DEFAULTS = { transition: 10, prep: 5, voice: true, beeps: true, theme: 'dawn' };
+const DEFAULTS = { transition: 10, prep: 5, voice: true, beeps: true, theme: 'dawn', freeWork: 30, freeRest: 5 };
 const THEMES = [['dawn', 'Morgengrauen'], ['soft', 'Sanft'], ['bold', 'Kräftig']];
 const APPEARANCES = [['system', 'Wie iPhone'], ['light', 'Hell'], ['dark', 'Dunkel']];
 const darkMQ = matchMedia('(prefers-color-scheme: dark)');
@@ -141,6 +142,18 @@ function tone(freq, dur = 0.12, vol = 0.28, when = 0) {
 }
 const beepTick = () => tone(660, 0.1);
 const beepGo = () => { tone(880, 0.12); tone(1320, 0.22, 0.3, 0.12); };
+// „Noch 15 Sekunden“: weicher Doppelton, anders als die Pieptöne
+const chime15 = () => {
+  if (!S.beeps || !ac) return;
+  try {
+    [[1175, 0], [880, 0.16]].forEach(([f, w]) => {
+      const t = ac.currentTime + w, o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.35, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+      o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 0.6);
+    });
+  } catch {}
+};
 const fanfare = () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i === 3 ? 0.5 : 0.16, 0.3, i * 0.15));
 
 const VOICES = { de: null, en: null };
@@ -220,11 +233,17 @@ function sleep() { try { wakeLock?.release(); } catch {} wakeLock = null; }
 /* ---------- Workout-Engine ---------- */
 let W = null, timer = null;
 
-function startRun() {
-  const ph = buildPhases();
+/* Freier Timer: endlos Arbeit/Pause, zählt nicht für die Serie */
+function freeCycle(n) {
+  const out = [{ type: 'work', secs: S.freeWork, name: `Runde ${n}`, round: n, free: true }];
+  if (S.freeRest > 0) out.push({ type: 'rest', secs: S.freeRest, free: true, nextRound: n + 1 });
+  return out;
+}
+function startRun(free = false) {
+  const ph = free ? [...(S.prep > 0 ? [{ type: 'prep', secs: S.prep, free: true }] : []), ...freeCycle(1)] : buildPhases();
   if (!ph.length) return;
   unlockAudio(); haptic();
-  W = { ph, i: 0, endAt: 0, paused: false, left: 0, half: false, beep: null, startedAt: Date.now() };
+  W = { ph, i: 0, endAt: 0, paused: false, left: 0, half: false, q15: false, beep: null, startedAt: Date.now(), free, cycles: 1 };
   renderRun();
   enter(0, true);
   wake();
@@ -232,12 +251,16 @@ function startRun() {
 }
 
 function enter(i, speak = true) {
-  W.i = i; W.half = false; W.beep = null;
+  W.i = i; W.half = false; W.q15 = false; W.beep = null;
   const p = W.ph[i];
   W.endAt = Date.now() + p.secs * 1000;
   if (W.paused) W.left = p.secs * 1000;
   paintPhase();
   if (!speak) return;
+  if (W.free) { // nur Töne, keine Sprache
+    if (p.type === 'work') { beepGo(); haptic(); } else if (p.type === 'rest') tone(520, 0.2);
+    return;
+  }
   if (p.type === 'work') {
     beepGo(); haptic();
     say(spokenName(p), workTail(p));
@@ -256,7 +279,7 @@ function tick() {
   if (!W || W.paused) return;
   let rem = W.endAt - Date.now();
   while (rem <= 0) {
-    if (W.i >= W.ph.length - 1) return finish();
+    if (W.i >= W.ph.length - 1) { if (W.free) W.ph.push(...freeCycle(++W.cycles)); else return finish(); }
     const over = -rem;
     enter(W.i + 1, over < 1500); // nach langem Hintergrund nicht jede verpasste Phase ansagen
     W.endAt -= over;
@@ -264,7 +287,8 @@ function tick() {
   }
   const p = W.ph[W.i], sec = Math.ceil(rem / 1000);
   if (sec <= 3 && sec >= 1 && W.beep !== sec) { W.beep = sec; beepTick(); }
-  if (p.type === 'work' && p.secs >= 30 && !W.half && rem <= p.secs * 500) {
+  if (p.type === 'work' && p.secs > 15 && !W.q15 && rem <= 15000) { W.q15 = true; if (rem > 13500) chime15(); }
+  if (!W.free && p.type === 'work' && p.secs >= 30 && !W.half && rem <= p.secs * 500) {
     W.half = true;
     if (rem > 4000) say(p.side && p.rounds === 1 ? 'Halbzeit.' : 'Halbzeit. Dranbleiben.');
   }
@@ -285,7 +309,7 @@ function skip(dir) {
   if (dir < 0 && elapsed > 3000) return enter(W.i);
   const j = W.i + dir;
   if (j < 0) return enter(0);
-  if (j >= W.ph.length) return finish();
+  if (j >= W.ph.length) { if (!W.free) return finish(); W.ph.push(...freeCycle(++W.cycles)); }
   enter(j);
 }
 function stopRun() {
@@ -336,6 +360,7 @@ function renderHome() {
     <div class="center">
       <button class="start" data-a="start"><i class="pi">${ICON.play}</i><span>${done ? 'Nochmal' : 'Start'}</span><small>${fmt(total)} min · ${S.steps.length} Übungen</small></button>
     </div>
+    <button class="free-btn" data-a="free">${ICON.repeat}<span>Freier Timer</span><small>${S.freeWork} s / ${S.freeRest} s</small></button>
     ${done ? `<div class="done-note">Heute ${done}× erledigt ✓${done >= MAX_PER_DAY ? ' – Maximum erreicht' : ''}</div>` : ''}
     <ul class="plan">${S.steps.map(s => `<li><b>${esc(s.name)}</b>${SIDE_SHORT[s.side] || ''} · ${s.rounds > 1 ? `${s.rounds}×` : ''}${fmtSecs(s.secs)}</li>`).join('')}</ul>
     <button class="link" data-a="edit">Ablauf bearbeiten</button>
@@ -371,7 +396,18 @@ const $ = id => document.getElementById(id);
 function paintPhase() {
   if (!W || !$('run')) return;
   const p = W.ph[W.i], show = p.type === 'work' ? p : p.next;
-  $('run').className = `run ${p.type}${W.paused ? ' paused' : ''}`;
+  $('run').className = `run ${p.type}${W.paused ? ' paused' : ''}${W.free ? ' free' : ''}`;
+  if (W.free) {
+    $('r-kind').textContent = W.paused ? 'Pausiert' : { work: 'Los', rest: 'Pause', prep: 'Bereit machen' }[p.type];
+    $('r-name').textContent = p.type === 'work' ? p.name : p.type === 'rest' ? `Gleich Runde ${p.nextRound}` : 'Freier Timer';
+    $('r-tags').innerHTML = `<span class="tag">${S.freeWork} s / ${S.freeRest} s</span>`;
+    $('r-hint').textContent = '';
+    $('r-next').textContent = 'Läuft, bis du beendest';
+    $('r-play').innerHTML = W.paused ? ICON.play : ICON.pause;
+    $('r-voice').innerHTML = S.voice ? ICON.speaker : ICON.mute;
+    $('r-voice').classList.toggle('off', !S.voice);
+    return;
+  }
   $('r-pos').textContent = `Übung ${(show || p).step} / ${p.steps}`;
   $('r-kind').textContent = W.paused ? 'Pausiert' : { work: 'Los', rest: 'Pause', switch: 'Wechsel', prep: 'Bereit machen' }[p.type];
   $('r-name').textContent = show ? show.name : '';
@@ -391,6 +427,11 @@ function paintTime(rem) {
   const p = W.ph[W.i];
   $('r-time').textContent = p.secs >= 60 && rem > 59000 ? fmt(Math.ceil(rem / 1000)) : String(Math.max(0, Math.ceil(rem / 1000)));
   $('r-ring').style.strokeDashoffset = String(CIRC * (1 - clamp(rem / (p.secs * 1000), 0, 1)));
+  if (W.free) {
+    $('r-pos').textContent = `Freier Timer · ${fmt((Date.now() - W.startedAt) / 1000)}`;
+    $('r-prog').style.width = `${clamp(1 - rem / (p.secs * 1000), 0, 1) * 100}%`;
+    return;
+  }
   const total = sum(W.ph), done = sum(W.ph.slice(0, W.i)) + p.secs - rem / 1000;
   $('r-prog').style.width = `${clamp(done / total, 0, 1) * 100}%`;
 }
@@ -421,6 +462,7 @@ function renderEnd(st, mins, nth) {
     ${nth === 1 && MILESTONES[st] ? `<div class="milestone">${MILESTONES[st]}</div>` : ''}
     <blockquote>„${esc(q)}“</blockquote>
     <button class="btn" data-a="home">Fertig</button>
+    <button class="free-btn" data-a="free">${ICON.repeat}<span>Weiter mit freiem Timer</span><small>${S.freeWork} s / ${S.freeRest} s</small></button>
   </div>`;
 }
 
@@ -466,6 +508,13 @@ function renderEdit() {
       <div class="row"><span>Vorlauf vor dem Start</span>${stepper('prep', S.prep, 'Vorlauf')}</div>
     </div>
 
+    <h2>Freier Timer</h2>
+    <div class="card">
+      <div class="row"><span>Arbeit</span>${stepper('freeWork', S.freeWork, 'Arbeit')}</div>
+      <div class="row"><span>Pause</span>${stepper('freeRest', S.freeRest, 'Pause')}</div>
+    </div>
+    <p class="small">Läuft endlos, nur mit Tönen, und zählt nicht für die Serie.</p>
+
     <h2>Hintergrund</h2>
     <div class="card"><div class="seg">${APPEARANCES.map(([k, v]) => `<button class="${(S.appearance || 'system') === k ? 'on' : ''}" data-a="appearance" data-t="${k}">${v}</button>`).join('')}</div></div>
 
@@ -484,7 +533,7 @@ function renderEdit() {
 }
 
 /* ---------- Ereignisse ---------- */
-const LIMITS = { secs: [5, 600, 5], rounds: [1, 20, 1], rest: [0, 120, 5], transition: [0, 60, 1], prep: [0, 30, 1] };
+const LIMITS = { freeWork: [5, 300, 5], freeRest: [0, 120, 5], secs: [5, 600, 5], rounds: [1, 20, 1], rest: [0, 120, 5], transition: [0, 60, 1], prep: [0, 30, 1] };
 let screen = 'home';
 function go(s) { fxRun++; screen = s; s === 'edit' ? renderEdit() : renderHome(); window.scrollTo(0, 0); }
 
@@ -494,6 +543,7 @@ view.addEventListener('click', e => {
   const a = b.dataset.a, i = b.dataset.i === '' || b.dataset.i == null ? null : +b.dataset.i, f = b.dataset.f;
   switch (a) {
     case 'start': return startRun();
+    case 'free': fxRun++; return startRun(true);
     case 'edit': return go('edit');
     case 'home': return go('home');
     case 'voice':
@@ -508,7 +558,7 @@ view.addEventListener('click', e => {
     case 'skip': return skip(1);
     case 'prev': return skip(-1);
     case 'close':
-      if (confirm('Workout beenden? Es zählt dann nicht für heute.')) { stopRun(); go('home'); }
+      if (W?.free || confirm('Workout beenden? Es zählt dann nicht für heute.')) { stopRun(); go('home'); }
       return;
     case 'inc': case 'dec': {
       const [lo, hi, st] = LIMITS[f], obj = i == null ? S : S.steps[i];

@@ -174,3 +174,11 @@ textarea { width: 100%; background: var(--card2); border: 0; border-radius: 10px
 .light[data-theme=soft] .run { --track: rgba(255,255,255,.22); --run-bg: linear-gradient(165deg, var(--a), var(--b)); }
 .light[data-theme=bold] .run { --track: rgba(255,255,255,.2); --run-bg: linear-gradient(160deg, var(--a), var(--b)); }
 .light .seg button.on { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+
+/* Zweiter Knopf: freier Timer */
+.free-btn { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 380px; margin: 0 auto 14px; padding: 14px 18px;
+  border-radius: 18px; background: var(--card); color: var(--text); border: 1.5px solid var(--line); }
+.free-btn svg { width: 20px; height: 20px; color: #12996c; flex: none; }
+.free-btn span { font-weight: 700; font-size: 16px; flex: 1; text-align: left; }
+.free-btn small { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.end .free-btn { margin-top: 4px; }
